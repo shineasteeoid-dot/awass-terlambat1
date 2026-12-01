@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SCHOOL SURVIVAL — 2D School Catching Arcade</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b4332'/%3E%3Cpath d='M8 2l1.8 3.7 4.1.6-3 2.9.7 4.1L8 11.4l-3.6 1.9.7-4.1-3-2.9 4.1-.6z' fill='%23fbbf24'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Press+Start+2P&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Official Supabase JS SDK (UMD); falls back gracefully to REST/local mode if offline -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script defer src="js/config.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/background.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/leaderboard.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <section class="arcade-frame" aria-label="School Survival Game Stage">
+      <!-- Live 2D Game Canvas -->
+      <canvas
+        id="gameCanvas"
+        width="480"
+        height="720"
+        aria-label="School Survival Playable Canvas"
+      ></canvas>
+
+      <!-- Gameplay Top HUD -->
+      <header id="hudBar" class="hud-bar hidden" aria-live="polite">
+        <div class="hud-stats">
+          <div class="hud-pill score-pill">
+            <span class="hud-label">SCORE</span>
+            <span id="hudScore" class="hud-value tabular">0</span>
+          </div>
+          <div class="hud-pill best-pill">
+            <span class="hud-label">BEST</span>
+            <span id="hudHighScore" class="hud-value tabular">0</span>
+          </div>
+          <div class="hud-pill level-pill">
+            <span id="hudLevel" class="hud-level-text">LV 1</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div id="hudLives" class="hud-lives" aria-label="Remaining lives"></div>
+          <button
+            id="hudMuteBtn"
+            type="button"
+            class="icon-btn"
+            aria-label="Mute sound"
+            title="Mute Sound"
+          >
+            🔊
+          </button>
+          <button
+            id="hudPauseBtn"
+            type="button"
+            class="icon-btn"
+            aria-label="Pause game"
+            title="Pause (P / Esc)"
+          >
+            ⏸
+          </button>
+        </div>
+      </header>
+
+      <!-- Brief Controls Hint on Gameplay Start -->
+      <div id="touchHint" class="touch-hint hidden">
+        Move: <strong>A / D</strong> or <strong>← / →</strong> · Mobile: <strong>Touch &amp; Drag</strong>
+      </div>
+
+      <!-- SCREEN 1: MAIN MENU -->
+      <section id="menuScreen" class="overlay-screen" aria-label="Main Menu">
+        <div class="panel menu-panel">
+          <div class="title-banner">
+            <h1 class="game-title">SCHOOL<br />SURVIVAL</h1>
+            <p class="game-subtitle">Catch good supplies · Dodge trouble!</p>
+          </div>
+
+          <div class="best-banner">
+            <span>HIGH SCORE</span>
+            <strong id="menuHighScore" class="tabular">0</strong>
+          </div>
+
+          <div class="form-group">
+            <label for="usernameInput" class="input-label">STUDENT NAME</label>
+            <input
+              id="usernameInput"
+              type="text"
+              class="text-input"
+              maxlength="20"
+              placeholder="Enter your name..."
+              autocomplete="nickname"
+            />
+            <p id="usernameHint" class="input-hint">Saved for online Top 10 leaderboard</p>
+          </div>
+
+          <div class="btn-stack">
+            <button id="playBtn" type="button" class="arcade-btn btn-primary">
+              ▶ PLAY
+            </button>
+            <div class="btn-row">
+              <button id="leaderboardBtn" type="button" class="arcade-btn btn-secondary">
+                🏆 LEADERBOARD
+              </button>
+              <button id="soundSettingsBtn" type="button" class="arcade-btn btn-neutral">
+                🔊 SOUND
+              </button>
+            </div>
+          </div>
+
+          <!-- Visual Item Legend -->
+          <div class="item-guide">
+            <div class="guide-col">
+              <h2 class="guide-heading good">CATCH (+PTS)</h2>
+              <div id="itemGuideGood" class="legend-list"></div>
+            </div>
+            <div class="guide-col">
+              <h2 class="guide-heading bad">AVOID (-1 ❤️)</h2>
+              <div id="itemGuideBad" class="legend-list"></div>
+            </div>
+          </div>
+          <p class="rule-note">Tip: Missing a good item also costs 1 life!</p>
+        </div>
+      </section>
+
+      <!-- PAUSE OVERLAY -->
+      <section id="pauseScreen" class="overlay-screen hidden" aria-label="Game Paused">
+        <div class="panel compact-panel">
+          <h2 class="screen-heading">PAUSED</h2>
+          <p class="screen-copy">Take a quick recess breather.</p>
+          <div class="btn-stack">
+            <button id="resumeBtn" type="button" class="arcade-btn btn-primary">▶ RESUME</button>
+            <button id="pauseRestartBtn" type="button" class="arcade-btn btn-secondary">↻ RESTART</button>
+            <button id="pauseSoundBtn" type="button" class="arcade-btn btn-neutral">🔊 SOUND SETTINGS</button>
+            <button id="pauseMenuBtn" type="button" class="arcade-btn btn-danger">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: GAME OVER -->
+      <section id="gameOverScreen" class="overlay-screen hidden" aria-label="Game Over">
+        <div class="panel compact-panel">
+          <div id="newHighBadge" class="new-high-badge hidden">★ NEW HIGH SCORE! ★</div>
+          <h2 class="screen-heading gameover-title">GAME OVER!</h2>
+
+          <div class="score-summary">
+            <div class="summary-box">
+              <span class="summary-label">FINAL SCORE</span>
+              <strong id="finalScore" class="summary-value tabular">0</strong>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">HIGHEST SCORE</span>
+              <strong id="finalHighScore" class="summary-value gold tabular">0</strong>
+            </div>
+          </div>
+
+          <p id="submitStatus" class="submit-status pending">Submitting score...</p>
+
+          <div class="btn-stack">
+            <button id="playAgainBtn" type="button" class="arcade-btn btn-primary">↻ PLAY AGAIN</button>
+            <div class="btn-row">
+              <button id="goLeaderboardBtn" type="button" class="arcade-btn btn-secondary">🏆 TOP 10</button>
+              <button id="goMenuBtn" type="button" class="arcade-btn btn-neutral">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: LEADERBOARD -->
+      <section id="leaderboardScreen" class="overlay-screen hidden" aria-label="Leaderboard">
+        <div class="panel leaderboard-panel">
+          <div class="lb-header">
+            <div>
+              <h2 class="screen-heading lb-title">TOP 10 SURVIVORS</h2>
+              <span id="lbModeBadge" class="mode-badge local">LOCAL MODE</span>
+            </div>
+            <div class="lb-header-actions">
+              <button id="lbRefreshBtn" type="button" class="icon-btn dark" title="Refresh Leaderboard" aria-label="Refresh Leaderboard">
+                ↻
+              </button>
+              <button id="lbConfigToggleBtn" type="button" class="icon-btn dark" title="Supabase Connection Settings" aria-label="Supabase Settings">
+                ⚙
+              </button>
+            </div>
+          </div>
+
+          <!-- Optional In-App Supabase Setup Drawer -->
+          <div id="lbConfigPanel" class="sb-config-panel hidden">
+            <p class="sb-config-title">Supabase Connection (Anon Key Only)</p>
+            <input
+              id="sbUrlInput"
+              type="url"
+              class="text-input small"
+              placeholder="https://your-project.supabase.co"
+            />
+            <input
+              id="sbAnonInput"
+              type="text"
+              class="text-input small"
+              placeholder="Supabase public anon key..."
+            />
+            <div class="btn-row">
+              <button id="sbSaveBtn" type="button" class="arcade-btn btn-primary small-btn">CONNECT</button>
+              <button id="sbClearBtn" type="button" class="arcade-btn btn-neutral small-btn">CLEAR</button>
+            </div>
+          </div>
+
+          <div id="lbStatusBanner" class="lb-banner hidden" role="status"></div>
+
+          <div class="lb-table-wrap">
+            <table class="lb-table">
+              <thead>
+                <tr>
+                  <th>RANK</th>
+                  <th>STUDENT</th>
+                  <th>SCORE</th>
+                  <th>DATE</th>
+                </tr>
+              </thead>
+              <tbody id="lbListBody"></tbody>
+            </table>
+          </div>
+
+          <button id="lbBackBtn" type="button" class="arcade-btn btn-neutral">← BACK</button>
+        </div>
+      </section>
+
+      <!-- SOUND SETTINGS MODAL -->
+      <div id="soundModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="soundModalTitle">
+        <div class="panel modal-panel">
+          <h2 id="soundModalTitle" class="screen-heading">SOUND SETTINGS</h2>
+
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>Master Mute</span>
+              <input id="muteToggle" type="checkbox" class="switch-input" />
+            </label>
+            <label class="toggle-row">
+              <span>Background Music</span>
+              <input id="musicToggle" type="checkbox" class="switch-input" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Sound Effects (SFX)</span>
+              <input id="sfxToggle" type="checkbox" class="switch-input" checked />
+            </label>
+          </div>
+
+          <button id="closeSoundBtn" type="button" class="arcade-btn btn-primary">DONE</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
